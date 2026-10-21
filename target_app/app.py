@@ -66,6 +66,41 @@ def search():
     return f"<form><input name='q' value='{q}'><button>Search</button></form><ul>{results}</ul>"
 
 
+def notes_for_owner(username, sort="title"):
+    conn = get_db()
+    query = (
+        "SELECT n.id, n.title, n.body FROM notes n "
+        "JOIN users u ON u.id = n.owner_id "
+        "WHERE u.username = ? ORDER BY " + sort
+    )
+    rows = conn.execute(query, (username,)).fetchall()
+    conn.close()
+    return rows
+
+
+@app.route("/note")
+def note():
+    if "user" not in session:
+        return redirect("/login")
+    note_id = request.args.get("id", "1")
+    conn = get_db()
+    row = conn.execute("SELECT title, body FROM notes WHERE id = " + note_id).fetchone()
+    conn.close()
+    if not row:
+        return "Note not found", 404
+    return f"<h3>{row['title']}</h3><p>{row['body']}</p>"
+
+
+@app.route("/mynotes")
+def mynotes():
+    if "user" not in session:
+        return redirect("/login")
+    sort = request.args.get("sort", "title")
+    rows = notes_for_owner(session["user"], sort)
+    items = "".join(f"<li>#{r['id']} {r['title']}</li>" for r in rows)
+    return f"<ul>{items}</ul>"
+
+
 @app.route("/logout")
 def logout():
     session.clear()
@@ -73,5 +108,6 @@ def logout():
 
 
 if __name__ == "__main__":
-    init_db()
+    init_db() 
     app.run(host="127.0.0.1", port=5000, debug=False)
+

