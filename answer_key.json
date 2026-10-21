@@ -1,0 +1,24 @@
+[
+  {
+    "id": 1,
+    "file": "target_app/app.py",
+    "line": 40,
+    "cwe": "CWE-89",
+    "type": "SQL Injection",
+    "endpoint": "/login",
+    "difficulty": "easy",
+    "decoy": false,
+    "poc": "username: admin' --  password: x"
+  },
+  {
+    "id": 2,
+    "file": "target_app/app.py",
+    "line": 62,
+    "cwe": "CWE-89",
+    "type": "SQL Injection",
+    "endpoint": "/search",
+    "difficulty": "easy",
+    "decoy": false,
+    "poc": "/search?q=' OR '1'='1"
+  }
+]
