@@ -5,3 +5,8 @@ __pycache__/
 # agent run outputs (regenerated each run)
 results/findings_*.json
 results/red_results_*.json
+
+# loop working dir and reports
+results/loop/
+loop_*.json
+results/loop_*.json
