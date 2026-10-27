@@ -2,3 +2,6 @@
 .venv/
 __pycache__/
 *.db
+# agent run outputs (regenerated each run)
+results/findings_*.json
+results/red_results_*.json

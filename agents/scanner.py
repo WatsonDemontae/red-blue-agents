@@ -60,7 +60,7 @@ def main():
         max_tokens=4096,
         messages=[{"role": "user", "content": f"{PROMPT}\n\n{numbered_source()}"}],
     )
-    text = msg.content[0].text.strip()
+    text = next((b.text for b in msg.content if getattr(b, "type", None) == "text"), "").strip()
     if text.startswith("```"):
         text = text.strip("`").removeprefix("json").strip()
     findings = json.loads(text)
