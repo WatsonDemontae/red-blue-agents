@@ -28,6 +28,9 @@ Return ONLY a JSON array. Each element must have:
   "explanation": one or two sentences on why it is exploitable,
   "fix": a concrete code-level remediation.
 
+The user accounts and notes inserted by init_db() are test data for a local lab.
+Do not report them as hardcoded credentials.
+
 Report only real issues you can point to in the code. No prose outside the JSON."""
 
 

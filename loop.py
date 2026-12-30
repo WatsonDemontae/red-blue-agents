@@ -123,19 +123,30 @@ def main():
         stop_app(proc)
         sys.exit(f"smoke test fails on the unpatched app: {broken}")
     src = exploit.app_source()
-    confirmed = []
+    confirmed, unconfirmed = [], []
     for f in findings:
         try:
             r = exploit.confirm(client, f, src)
             if r["confirmed"]:
                 confirmed.append(r)
                 print(f"  [CONFIRMED] {r['type']} (line {r['line']})")
+            else:
+                unconfirmed.append({"type": r["type"], "line": r["line"],
+                                    "reason": r["evidence"]})
         except Exception as e:
+            unconfirmed.append({"type": f.get("type"), "line": f.get("line"),
+                                "reason": f"error: {type(e).__name__}"})
             print(f"  [error] {f.get('type')}: {type(e).__name__}")
     stop_app(proc)
     transcript.append({"round": 0, "action": "scan+confirm",
-                       "confirmed": [c["type"] + f" (line {c['line']})" for c in confirmed]})
-    print(f"[red] {len(confirmed)} exploitable\n")
+                       "confirmed": [c["type"] + f" (line {c['line']})" for c in confirmed],
+                       "unconfirmed": unconfirmed})
+    print(f"[red] {len(confirmed)} exploitable")
+    if unconfirmed:
+        print(f"[red] {len(unconfirmed)} not confirmed, will not be patched -- review by hand:")
+        for u in unconfirmed:
+            print(f"  [UNCONFIRMED] {u['type']} (line {u['line']})")
+    print()
 
     current_src = ORIGINAL_APP.read_text()
     patched_path = WORK / "app.py"
