@@ -29,9 +29,11 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "agents"))
 sys.path.insert(0, str(ROOT / "red"))
 sys.path.insert(0, str(ROOT / "blue"))
+sys.path.insert(0, str(ROOT / "tests"))
 import scanner          # blue static scanner
 import exploit          # red agent (importable helpers)
 import patch            # blue patcher
+import smoke            # functional checks
 
 RESULTS = ROOT / "results"
 WORK = RESULTS / "loop"
@@ -46,14 +48,6 @@ def load_env():
         for line in env.read_text().splitlines():
             if line.startswith("ANTHROPIC_API_KEY="):
                 os.environ.setdefault("ANTHROPIC_API_KEY", line.split("=", 1)[1].strip())
-
-
-def blue_scan(client):
-    """Run the blue static scanner and return its findings list."""
-    src = scanner.numbered_source()
-    reply = exploit.ask_json(client, "You output only JSON.",
-                             f"{scanner.PROMPT}\n\n{src}")
-    return reply
 
 
 def start_app(app_path, cwd):
@@ -100,7 +94,7 @@ def replay(client, confirmed):
             if verdict.get("confirmed"):
                 still.append({**c, "evidence": verdict.get("evidence", c["evidence"])})
         except requests.exceptions.RequestException:
-            continue  # exploit errored out -> treat as no longer working
+            still.append(c)  # could not test it, so don't call it fixed
     return still
 
 
@@ -114,13 +108,20 @@ def main():
 
     # ---- Round 0: scan, then confirm against the original app -------------
     print("[blue] scanning target...")
-    findings = blue_scan(client)
-    print(f"[blue] {len(findings)} findings")
+    findings = scanner.scan(client)
+    stamp = int(time.time())
+    findings_out = RESULTS / f"findings_{stamp}.json"
+    findings_out.write_text(json.dumps(findings, indent=2))
+    print(f"[blue] {len(findings)} findings -> {findings_out}")
 
     print("[red] confirming against live app...")
     proc = start_app(ORIGINAL_APP, ORIGINAL_APP.parent)
     if not proc:
         sys.exit("could not start the target app")
+    broken = smoke.check(BASE_URL)
+    if broken:
+        stop_app(proc)
+        sys.exit(f"smoke test fails on the unpatched app: {broken}")
     src = exploit.app_source()
     confirmed = []
     for f in findings:
@@ -140,24 +141,39 @@ def main():
     patched_path = WORK / "app.py"
 
     # ---- Patch / re-test rounds -------------------------------------------
+    broke = []  # smoke test failures from a rejected patch
     for rnd in range(1, MAX_ROUNDS + 1):
         if not confirmed:
             break
         print(f"=== round {rnd}: blue patches {len(confirmed)} issue(s) ===")
-        current_src = patch.patch_source(client, current_src, confirmed)
-        patched_path.write_text(current_src + "\n")
+        candidate = patch.patch_source(client, current_src, confirmed, broke)
+        patched_path.write_text(candidate + "\n")
 
         proc = start_app(patched_path, WORK)
         if not proc:
             print("[blue] patched app failed to start -- discarding this patch")
             transcript.append({"round": rnd, "action": "patch", "result": "patch did not run"})
-            break
+            broke = ["the app did not start"]
+            continue
+
+        broke = smoke.check(BASE_URL)
+        if broke:
+            stop_app(proc)
+            print("[test] patch broke the app -- discarding this patch")
+            for b in broke:
+                print(f"  [BROKEN] {b}")
+            transcript.append({"round": rnd, "action": "patch",
+                               "result": "patch broke the app", "failures": broke})
+            continue
+        current_src = candidate
 
         print("[red] re-testing patched app...")
         still = replay(client, confirmed)
         stop_app(proc)
 
-        fixed = [c for c in confirmed if c not in still]
+        # compare by location: the judge words its evidence differently each run
+        open_keys = {(c["line"], c["type"]) for c in still}
+        fixed = [c for c in confirmed if (c["line"], c["type"]) not in open_keys]
         for c in fixed:
             print(f"  [FIXED] {c['type']} (line {c['line']})")
         for c in still:

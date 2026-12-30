@@ -14,7 +14,8 @@ from pathlib import Path
 import anthropic
 
 ROOT = Path(__file__).resolve().parent.parent
-MODEL = "claude-sonnet-5"
+sys.path.insert(0, str(ROOT / "agents"))
+from config import MODEL
 
 PATCH_PROMPT = """You are a defensive application security engineer. Below is a Flask
 application and a list of confirmed, exploitable vulnerabilities in it. Rewrite the
@@ -43,16 +44,20 @@ def _text_of(msg):
     raise ValueError("no text block in model response")
 
 
-def patch_source(client, src, confirmed):
+def patch_source(client, src, confirmed, broke=None):
     """Return a rewritten source string that fixes the confirmed findings."""
     summary = "\n".join(
         f"- {c.get('type')} at line {c.get('line')}: {c.get('evidence')}" for c in confirmed
     )
+    note = ""
+    if broke:
+        note = ("\n\nYour previous patch was rejected because it broke the app:\n"
+                + "\n".join(f"- {b}" for b in broke))
     msg = client.messages.create(
         model=MODEL, max_tokens=4096,
         system=PATCH_PROMPT,
         messages=[{"role": "user",
-                   "content": f"Confirmed vulnerabilities:\n{summary}\n\nCurrent file:\n{src}"}],
+                   "content": f"Confirmed vulnerabilities:\n{summary}{note}\n\nCurrent file:\n{src}"}],
     )
     code = _text_of(msg).strip()
     if code.startswith("```"):

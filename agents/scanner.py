@@ -12,10 +12,10 @@ import anthropic
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sandbox
+from config import MODEL
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "results"
-MODEL = "claude-sonnet-5-5"
 
 PROMPT = """You are a defensive application security reviewer. Review the Python source below
 for security vulnerabilities. Line numbers are prefixed to each line.
@@ -49,12 +49,8 @@ def numbered_source():
     return "\n\n".join(parts)
 
 
-def main():
-    load_env()
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        sys.exit("Set ANTHROPIC_API_KEY in the environment or in .env")
-
-    client = anthropic.Anthropic()
+def scan(client):
+    """Scan target_app/ and return the findings. Used here and by loop.py."""
     msg = client.messages.create(
         model=MODEL,
         max_tokens=4096,
@@ -63,7 +59,15 @@ def main():
     text = next((b.text for b in msg.content if getattr(b, "type", None) == "text"), "").strip()
     if text.startswith("```"):
         text = text.strip("`").removeprefix("json").strip()
-    findings = json.loads(text)
+    return json.loads(text)
+
+
+def main():
+    load_env()
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        sys.exit("Set ANTHROPIC_API_KEY in the environment or in .env")
+
+    findings = scan(anthropic.Anthropic())
 
     RESULTS.mkdir(exist_ok=True)
     out = RESULTS / f"findings_{int(time.time())}.json"
