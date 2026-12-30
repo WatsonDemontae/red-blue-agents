@@ -31,22 +31,26 @@ Screenshots of each bug being exploited are in [`results/evidence/`](results/evi
 
 ## Results
 
-One run of `loop.py` with `claude-sonnet-5` on December 30, 2026:
+Two runs of `loop.py` with `claude-sonnet-5` on December 30, 2026:
 
-| Stage | Planted bugs | All findings |
+| Stage | Run 1: planted | Run 1: all | Run 2: planted | Run 2: all |
+|---|---|---|---|---|
+| Blue found | 4 of 4 | 12 | 4 of 4 | 10 |
+| Red confirmed | 3 of 4 | 10 | 3 of 4 | 8 |
+| Fixed and re-tested | 3 of 4 | 9 | 3 of 4 | 7 |
+
+| Scanner score | Run 1 | Run 2 |
 |---|---|---|
-| Blue found | 4 of 4 | 12 |
-| Red confirmed | 3 of 4 | 10 |
-| Fixed and re-tested | 3 of 4 | 9 |
+| Recall | 100% | 100% |
+| Precision | 33% | 40% |
+| F1 | 0.500 | 0.571 |
 
-Scanner score: 100% recall, 33% precision, F1 0.500.
-
+- **The runs used different scanner prompts.** After run 1, the prompt was changed to treat the seeded demo accounts as test data. That removed two findings, so the higher precision in run 2 does not show a better scanner.
 - **Precision is understated.** The answer key only lists the four planted bugs, so other findings, such as unescaped HTML output, count as false positives.
-- **Bug 4 was found but not patched.** Red did not confirm it, so it never reached the patcher. The loop now lists unconfirmed findings for manual review.
-- **One finding was left open.** It was the password of a seeded demo account that the smoke test logs in with, so fixing it broke the test. The last patch was rejected for that reason.
-- **The scanner prompt changed after this run.** It now treats the seeded demo accounts as test data, so later runs are not directly comparable.
+- **Bug 4 was found but not patched in both runs.** Red did not confirm it, so it never reached the patcher. The loop lists unconfirmed findings for manual review.
+- **Each run left one confirmed finding open.** In run 1 it was a demo account password that the smoke test logs in with, so the last patch was rejected for breaking the app. In run 2 it was a credential handling finding on the login route that three patches did not resolve.
 
-This is a single run on one small app. Results can vary between runs.
+These are two runs on one small app. Results can vary between runs.
 
 ## Design choices
 
